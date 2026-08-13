@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { fixture } from '@open-wc/testing'
-import { AudiodnRecorder } from '../src/recorder'
+import {
+  AudiodnRecorder,
+  DEFAULT_RECORDER_BITRATE,
+  DEFAULT_RECORDER_CODEC,
+  mimeCandidatesForCodec,
+  resolveRecorderBitrate,
+  resolveRecorderCodec,
+} from '../src/recorder'
 
 const mockSessionData = {
   ok: true,
@@ -47,6 +54,9 @@ class MockXHR {
 type MockMediaRecorderCtor = {
   instances: Array<{
     state: string
+    mimeType: string
+    audioBitsPerSecond?: number
+    options?: { mimeType?: string; audioBitsPerSecond?: number }
     stop: () => void
     pause: () => void
     resume: () => void
@@ -138,6 +148,112 @@ describe('AudiodnRecorder', () => {
     })
   })
 
+  describe('Codec / bitrate / stereo attributes', () => {
+    it('defaults codec=opus, bitrate=64, stereo=false', async () => {
+      await createRecorder({ 'api-key': 'key-1', 'collection-id': 'col-1' })
+      expect(element.codec).toBe(DEFAULT_RECORDER_CODEC)
+      expect(element.bitrate).toBe(DEFAULT_RECORDER_BITRATE)
+      expect(element.stereo).toBe(false)
+    })
+
+    it('falls back unknown codec to opus', () => {
+      expect(resolveRecorderCodec('mp3')).toBe('opus')
+      expect(resolveRecorderCodec('ogg')).toBe('opus')
+      expect(resolveRecorderCodec('aac')).toBe('aac')
+      expect(resolveRecorderCodec('OPUS')).toBe('opus')
+    })
+
+    it('falls back invalid bitrate to 64', () => {
+      expect(resolveRecorderBitrate(7)).toBe(64)
+      expect(resolveRecorderBitrate(321)).toBe(64)
+      expect(resolveRecorderBitrate('nope')).toBe(64)
+      expect(resolveRecorderBitrate(128)).toBe(128)
+    })
+
+    it('prefers opus MIME candidates before the global list', () => {
+      const candidates = mimeCandidatesForCodec('opus')
+      expect(candidates[0]).toBe('audio/webm;codecs=opus')
+      expect(candidates[1]).toBe('audio/ogg;codecs=opus')
+    })
+
+    it('prefers aac MIME candidates (mp4) first', () => {
+      const candidates = mimeCandidatesForCodec('aac')
+      expect(candidates[0]).toBe('audio/mp4')
+      expect(candidates[1]).toBe('audio/mp4;codecs=mp4a.40.2')
+    })
+
+    it('uses aac MIME when codec=aac and only mp4 is supported', async () => {
+      getMockMediaRecorder().isTypeSupported.mockImplementation((mime: string) =>
+        mime.startsWith('audio/mp4'),
+      )
+      await createRecorder({
+        'api-key': 'key-1',
+        'collection-id': 'col-1',
+        codec: 'aac',
+        bitrate: '96',
+      })
+      await element.startRecording()
+      const rec = getMockMediaRecorder().instances[0]
+      expect(rec?.options?.mimeType).toMatch(/^audio\/mp4/)
+      expect(rec?.options?.audioBitsPerSecond).toBe(96_000)
+    })
+
+    it('requests stereo channelCount when stereo is set', async () => {
+      await createRecorder({
+        'api-key': 'key-1',
+        'collection-id': 'col-1',
+        stereo: '',
+      })
+      expect(element.stereo).toBe(true)
+      await element.startRecording()
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
+        audio: { channelCount: { ideal: 2 } },
+      })
+    })
+
+    it('retries MediaRecorder without bitrate when constructor rejects bitrate', async () => {
+      const Original = getMockMediaRecorder()
+      let attempt = 0
+      class ThrowingMediaRecorder {
+        static isTypeSupported = Original.isTypeSupported
+        static instances = Original.instances
+        state: 'inactive' | 'recording' | 'paused' = 'inactive'
+        mimeType: string
+        options?: { mimeType?: string; audioBitsPerSecond?: number }
+        ondataavailable: ((e: { data: Blob }) => void) | null = null
+        onstop: (() => void) | null = null
+
+        constructor (
+          _stream: MediaStream,
+          opts?: { mimeType?: string; audioBitsPerSecond?: number },
+        ) {
+          attempt += 1
+          if (opts?.audioBitsPerSecond != null) {
+            throw new Error('bitrate unsupported')
+          }
+          this.mimeType = opts?.mimeType || 'audio/webm;codecs=opus'
+          this.options = opts
+          Original.instances.push(this)
+        }
+
+        start () { this.state = 'recording' }
+        pause () { this.state = 'paused' }
+        resume () { this.state = 'recording' }
+        stop () {
+          this.state = 'inactive'
+          this.onstop?.()
+        }
+      }
+      vi.stubGlobal('MediaRecorder', ThrowingMediaRecorder)
+
+      await createRecorder({ 'api-key': 'key-1', 'collection-id': 'col-1', bitrate: '64' })
+      await element.startRecording()
+      expect(attempt).toBeGreaterThanOrEqual(2)
+      expect(Original.instances).toHaveLength(1)
+      expect(Original.instances[0]?.options?.audioBitsPerSecond).toBeUndefined()
+    })
+  })
+
   describe('Recording', () => {
     beforeEach(async () => {
       await createRecorder({ 'api-key': 'key-1', 'collection-id': 'col-1' })
@@ -152,7 +268,9 @@ describe('AudiodnRecorder', () => {
 
       expect(element.mode).toBe('recording')
       expect(startedSpy).toHaveBeenCalled()
-      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({ audio: true })
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
+        audio: { channelCount: { ideal: 1 } },
+      })
       expect(getMockMediaRecorder().instances).toHaveLength(1)
     })
 
@@ -630,7 +748,10 @@ describe('AudiodnRecorder', () => {
       element.selectAudioInput('mic-2')
       await element.startRecording()
       expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
-        audio: { deviceId: { exact: 'mic-2' } },
+        audio: {
+          channelCount: { ideal: 1 },
+          deviceId: { exact: 'mic-2' },
+        },
       })
     })
 

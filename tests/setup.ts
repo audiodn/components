@@ -106,12 +106,19 @@ class MockMediaRecorder {
   static isTypeSupported = vi.fn(() => true)
   state: 'inactive' | 'recording' | 'paused' = 'inactive'
   mimeType: string
+  audioBitsPerSecond?: number
+  options?: { mimeType?: string; audioBitsPerSecond?: number }
   ondataavailable: ((e: { data: Blob }) => void) | null = null
   onstop: (() => void) | null = null
   private _chunksEmitted = false
 
-  constructor (_stream: MediaStream, opts?: { mimeType?: string }) {
+  constructor (
+    _stream: MediaStream,
+    opts?: { mimeType?: string; audioBitsPerSecond?: number },
+  ) {
+    this.options = opts
     this.mimeType = opts?.mimeType || 'audio/webm;codecs=opus'
+    this.audioBitsPerSecond = opts?.audioBitsPerSecond
     MockMediaRecorder.instances.push(this)
   }
 

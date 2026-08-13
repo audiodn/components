@@ -46,13 +46,65 @@ const COUNTDOWN_TICK_MS = 500
 const MAX_COUNTDOWN = 10
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/
 
-const PREFERRED_MIME_TYPES = [
+/** Global MIME preference when the requested codec has no supported candidate. */
+export const PREFERRED_MIME_TYPES = [
   'audio/webm;codecs=opus',
   'audio/webm',
   'audio/ogg;codecs=opus',
   'audio/ogg',
   'audio/mp4',
 ] as const
+
+export type RecorderCodec = 'opus' | 'aac'
+
+export const DEFAULT_RECORDER_CODEC: RecorderCodec = 'opus'
+export const DEFAULT_RECORDER_BITRATE = 64
+export const MIN_RECORDER_BITRATE = 8
+export const MAX_RECORDER_BITRATE = 320
+
+const CODEC_MIME_CANDIDATES: Record<RecorderCodec, readonly string[]> = {
+  opus: [
+    'audio/webm;codecs=opus',
+    'audio/ogg;codecs=opus',
+    'audio/webm',
+    'audio/ogg',
+  ],
+  aac: [
+    'audio/mp4',
+    'audio/mp4;codecs=mp4a.40.2',
+  ],
+}
+
+/** Normalize a recorder `codec` attribute to a supported value. */
+export const resolveRecorderCodec = (value: unknown): RecorderCodec => {
+  const codec = String(value ?? '').trim().toLowerCase()
+  if (codec === 'opus' || codec === 'aac') return codec
+  return DEFAULT_RECORDER_CODEC
+}
+
+/** Clamp/normalize bitrate (kbps) to a safe range; invalid → default. */
+export const resolveRecorderBitrate = (value: unknown): number => {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return DEFAULT_RECORDER_BITRATE
+  const rounded = Math.round(n)
+  if (rounded < MIN_RECORDER_BITRATE || rounded > MAX_RECORDER_BITRATE) {
+    return DEFAULT_RECORDER_BITRATE
+  }
+  return rounded
+}
+
+/** Ordered MIME candidates for a codec, then the global preference list. */
+export const mimeCandidatesForCodec = (codec: RecorderCodec): string[] => {
+  const preferred = CODEC_MIME_CANDIDATES[codec] || CODEC_MIME_CANDIDATES.opus
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const mime of [...preferred, ...PREFERRED_MIME_TYPES]) {
+    if (seen.has(mime)) continue
+    seen.add(mime)
+    out.push(mime)
+  }
+  return out
+}
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -107,6 +159,27 @@ export class AudiodnRecorder extends LitElement {
   /** Button size (px) for the `inline` variant. Buttons are square (width = height). */
   @property({ type: Number, attribute: 'height' })
   height: number = 56
+
+  /**
+   * Desired capture codec aligned with ADN transcode variants.
+   * Supported: `opus` (default), `aac`. Unsupported values fall back to `opus`.
+   */
+  @property({ type: String, attribute: 'codec' })
+  codec: string = DEFAULT_RECORDER_CODEC
+
+  /**
+   * Target audio bitrate in kbps (`audioBitsPerSecond`). Default `64`.
+   * Values outside 8–320 fall back to the default. If the browser rejects the
+   * bitrate, recording continues without an explicit bitrate.
+   */
+  @property({ type: Number, attribute: 'bitrate' })
+  bitrate: number = DEFAULT_RECORDER_BITRATE
+
+  /**
+   * When true, request stereo capture. Default `false` (mono) for voice.
+   */
+  @property({ type: Boolean, attribute: 'stereo' })
+  stereo: boolean = false
 
   @property({ type: Object, attribute: false })
   sessionData?: UploadSessionData
@@ -438,7 +511,8 @@ export class AudiodnRecorder extends LitElement {
     if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
       return ''
     }
-    for (const mime of PREFERRED_MIME_TYPES) {
+    const codec = resolveRecorderCodec(this.codec)
+    for (const mime of mimeCandidatesForCodec(codec)) {
       if (MediaRecorder.isTypeSupported(mime)) return mime
     }
     return ''
@@ -454,6 +528,36 @@ export class AudiodnRecorder extends LitElement {
     return 'webm'
   }
 
+  private buildAudioConstraints (deviceId?: string): MediaTrackConstraints {
+    const constraints: MediaTrackConstraints = {
+      channelCount: { ideal: this.stereo ? 2 : 1 },
+    }
+    if (deviceId) constraints.deviceId = { exact: deviceId }
+    return constraints
+  }
+
+  private createMediaRecorder (stream: MediaStream, mime: string): MediaRecorder {
+    const bitrateKbps = resolveRecorderBitrate(this.bitrate)
+    const audioBitsPerSecond = bitrateKbps * 1000
+
+    const attempts: Array<MediaRecorderOptions | undefined> = []
+    if (mime) {
+      attempts.push({ mimeType: mime, audioBitsPerSecond })
+      attempts.push({ mimeType: mime })
+    }
+    attempts.push(undefined)
+
+    let lastError: unknown
+    for (const opts of attempts) {
+      try {
+        return opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream)
+      } catch (err) {
+        lastError = err
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('MediaRecorder unavailable')
+  }
+
   /** UTC timestamp filename, e.g. `voice-2026-07-21T23-51-00Z.webm`. */
   generateFileName (mime: string): string {
     const iso = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/:/g, '-')
@@ -467,9 +571,16 @@ export class AudiodnRecorder extends LitElement {
       return false
     }
 
-    const audioConstraint: boolean | MediaTrackConstraints = this._selectedDeviceId
-      ? { deviceId: { exact: this._selectedDeviceId } }
-      : true
+    const resolvedCodec = resolveRecorderCodec(this.codec)
+    if (String(this.codec || '').trim() && resolvedCodec !== String(this.codec).trim().toLowerCase()) {
+      console.warn(`[audiodn-recorder] Unsupported codec "${this.codec}"; using "${resolvedCodec}"`)
+    }
+    const resolvedBitrate = resolveRecorderBitrate(this.bitrate)
+    if (Number(this.bitrate) !== resolvedBitrate) {
+      console.warn(`[audiodn-recorder] Invalid bitrate "${this.bitrate}"; using ${resolvedBitrate}`)
+    }
+
+    const audioConstraint = this.buildAudioConstraints(this._selectedDeviceId || undefined)
 
     try {
       this._mediaStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint })
@@ -478,7 +589,9 @@ export class AudiodnRecorder extends LitElement {
       if (this._selectedDeviceId) {
         this._selectedDeviceId = ''
         try {
-          this._mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+          this._mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: this.buildAudioConstraints(),
+          })
         } catch (retryErr) {
           this.reportMicError(retryErr)
           return false
@@ -498,9 +611,7 @@ export class AudiodnRecorder extends LitElement {
     this._chunks = []
 
     try {
-      this._mediaRecorder = mime
-        ? new MediaRecorder(this._mediaStream, { mimeType: mime })
-        : new MediaRecorder(this._mediaStream)
+      this._mediaRecorder = this.createMediaRecorder(this._mediaStream, mime)
       if (this._mediaRecorder.mimeType) {
         this._mimeType = this._mediaRecorder.mimeType
       }

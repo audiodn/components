@@ -195,8 +195,11 @@ the recording. With an `upload-session-id`, it creates the track inside that
 session like the uploader.
 
 Filenames are generated automatically from the UTC timestamp (e.g.
-`voice-2026-07-21T23-51-00Z.webm`). The browser picks a supported mime type,
-preferring Opus in WebM/Ogg, then MP4/AAC on Safari.
+`voice-2026-07-21T23-51-00Z.webm`). Defaults are `codec="opus"`, `bitrate="64"`
+(kbps), and mono (`stereo` unset). The component tries codec-specific MIME
+types first, then falls back through WebM/Ogg Opus and MP4/AAC. Align these
+with a manage transcode variant (e.g. Opus 64 mono) so workers can copy/remux
+instead of re-encoding when the source already matches.
 
 The `file-uploaded` event means the bytes were accepted by storage — not that
 AudioDN has finished processing. Poll `GET /v1/track/:track_id` until
@@ -233,6 +236,9 @@ You must provide **either** `api-key` **or** `upload-session-id`.
 | `auto-hide` | boolean | `false` | After a successful upload, sets the host to `display: none`. |
 | `variant` | string | `panel` | Layout preset. `panel` (a.k.a. `regular`) is the full panel with waveform, timers, and separate controls. `inline` is a compact two-button layout: a record button (with a source menu when more than one mic is available) that animates while recording, then a confirm button plus a contextual preview/delete menu. |
 | `height` | number | `56` | `inline` variant only. Edge size (px) of the square icon buttons; all inline buttons share this size. |
+| `codec` | string | `opus` | Desired capture codec. Allowed: `opus`, `aac`. Other values fall back to `opus`. |
+| `bitrate` | number | `64` | Target bitrate in kbps (`audioBitsPerSecond`). Valid 8–320; invalid values fall back to `64`. If unsupported, recording continues without an explicit bitrate. |
+| `stereo` | boolean | `false` | When set, requests stereo capture. Default is mono for voice. |
 
 ### Events
 
