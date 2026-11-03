@@ -724,6 +724,44 @@ describe('AudioDnPlayer', () => {
       await createPlayer({ variants: 'hq,,lq,' })
       expect(element.getVariants()).toEqual(['hq', 'lq'])
     })
+
+    it('should parse outputs alone', async () => {
+      await createPlayer({ variants: '', outputs: 'preview, lq' })
+      expect(element.outputs).toBe('preview, lq')
+      expect(element.getVariants()).toEqual(['preview', 'lq'])
+      expect(mockFetchSession).toHaveBeenCalledWith(
+        expect.objectContaining({ variants: ['preview', 'lq'] })
+      )
+    })
+
+    it('should accept output-indexes as a transitional alias', async () => {
+      await createPlayer({ variants: '', 'output-indexes': 'preview, lq' })
+      expect(element.outputIndexes).toBe('preview, lq')
+      expect(element.getVariants()).toEqual(['preview', 'lq'])
+    })
+
+    it('should prefer outputs when outputs and variants are set', async () => {
+      await createPlayer({ variants: 'hq,lq', outputs: 'preview' })
+      expect(element.variants).toBe('hq,lq')
+      expect(element.outputs).toBe('preview')
+      expect(element.getVariants()).toEqual(['preview'])
+      expect(mockFetchSession).toHaveBeenCalledWith(
+        expect.objectContaining({ variants: ['preview'] })
+      )
+    })
+
+    it('should prefer outputs over output-indexes when both are set', async () => {
+      await createPlayer({ variants: '', 'output-indexes': 'lq', outputs: 'hq' })
+      expect(element.getVariants()).toEqual(['hq'])
+    })
+
+    it('should still send variants in the session body when only variants is set', async () => {
+      await createPlayer({ variants: 'hq,lq' })
+      expect(element.getVariants()).toEqual(['hq', 'lq'])
+      expect(mockFetchSession).toHaveBeenCalledWith(
+        expect.objectContaining({ variants: ['hq', 'lq'] })
+      )
+    })
   })
 
   describe('calculateCurrentTime', () => {

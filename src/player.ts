@@ -61,6 +61,13 @@ export class AudioDnPlayer extends LitElement {
   @property({ type: String, attribute: 'variants' })
   variants: string = ''
 
+  /** @deprecated Prefer `outputs`. Kept as a transitional alias of `outputs`. */
+  @property({ type: String, attribute: 'output-indexes' })
+  outputIndexes: string = ''
+
+  @property({ type: String, attribute: 'outputs' })
+  outputs: string = ''
+
   @property({ type: String, attribute: 'size', reflect: true })
   size: string = 'large'
 
@@ -905,7 +912,12 @@ export class AudioDnPlayer extends LitElement {
   }
 
   getVariants () {
-    return this.variants
+    const source = this.outputs.trim()
+      ? this.outputs
+      : this.outputIndexes.trim()
+        ? this.outputIndexes
+        : this.variants
+    return source
       .split(',')
       .map((v) => v.trim().toLowerCase())
       .filter(Boolean)
