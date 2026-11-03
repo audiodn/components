@@ -740,13 +740,13 @@ describe('AudioDnPlayer', () => {
       expect(element.getVariants()).toEqual(['preview', 'lq'])
     })
 
-    it('should prefer outputs when outputs and variants are set', async () => {
+    it('should prefer variants when outputs and variants are set', async () => {
       await createPlayer({ variants: 'hq,lq', outputs: 'preview' })
       expect(element.variants).toBe('hq,lq')
       expect(element.outputs).toBe('preview')
-      expect(element.getVariants()).toEqual(['preview'])
+      expect(element.getVariants()).toEqual(['hq', 'lq'])
       expect(mockFetchSession).toHaveBeenCalledWith(
-        expect.objectContaining({ variants: ['preview'] })
+        expect.objectContaining({ variants: ['hq', 'lq'] })
       )
     })
 

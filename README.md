@@ -106,9 +106,9 @@ which delivery outputs are available and which is selected by default.
 | `play-session-id` | string | — | Use an existing play session instead of creating one with `api-key`. |
 | `scope` | string | `""` | The kind of resource `id` refers to when creating a session with `api-key`. Values: `track`, `collection`. |
 | `id` | string | `""` | With `api-key`: ID of the track or collection to open a session for (must match `scope`). With `play-session-id`: optional track UUID to pin the player to a single track in a (typically collection-scoped) session — hides the tracklist and opens on that track. |
-| `outputs` | string | `""` | Comma-separated delivery outputs to request, in priority order — the **first is selected by default**. e.g. `"hq,lq"`. Preferred attribute name. |
-| `output-indexes` | string | `""` | Transitional alias for `outputs`. Prefer `outputs` in new markup. |
-| `variants` | string | `""` | Existing compatible name for `outputs`. Prefer `outputs` in new markup. If more than one alias is set, precedence is `outputs` → `output-indexes` → `variants`. |
+| `outputs` | string | `""` | Comma-separated delivery outputs to request, in priority order — the **first is selected by default**. e.g. `"hq,lq"`. |
+| `variants` | string | `""` | **Deprecated.** Same list as `outputs`. Still accepted so existing embeds keep working. If both are set, `variants` wins. |
+| `output-indexes` | string | `""` | **Deprecated.** Same list as `outputs`. Still accepted. Ignored when `outputs` or `variants` is set. |
 | `size` | string | `large` | Layout preset for the `default` variant. Values: `small`, `regular`, `large`. |
 | `variant` | string | `default` | Layout variant. `default` is the full player (cover art, title, waveform, controls, tracklist). `inline` is a compact play/pause button — with a circular progress ring that fills clockwise from the top — plus the settings menu, and shows no track information (surface it yourself). |
 | `height` | number | `56` | `inline` variant only. Edge size (px) of the square play/pause button. |

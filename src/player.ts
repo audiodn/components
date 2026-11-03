@@ -58,13 +58,18 @@ export class AudioDnPlayer extends LitElement {
   @property({ type: String, attribute: 'id', reflect: true })
   id: string = ''
 
+  /**
+   * @deprecated Use `outputs`. Still accepted so existing embeds keep working.
+   * When both are set, this deprecated value wins.
+   */
   @property({ type: String, attribute: 'variants' })
   variants: string = ''
 
-  /** @deprecated Prefer `outputs`. Kept as a transitional alias of `outputs`. */
+  /** @deprecated Use `outputs`. Still accepted. Ignored when `outputs` or `variants` is set. */
   @property({ type: String, attribute: 'output-indexes' })
   outputIndexes: string = ''
 
+  /** Comma-separated delivery outputs, in priority order. The first is selected by default. */
   @property({ type: String, attribute: 'outputs' })
   outputs: string = ''
 
@@ -912,11 +917,13 @@ export class AudioDnPlayer extends LitElement {
   }
 
   getVariants () {
-    const source = this.outputs.trim()
-      ? this.outputs
-      : this.outputIndexes.trim()
-        ? this.outputIndexes
-        : this.variants
+    // `outputs` is the current attribute. Deprecated `variants` still wins
+    // when set, matching play-session bodies. `output-indexes` is also deprecated.
+    const source = this.variants.trim()
+      ? this.variants
+      : this.outputs.trim()
+        ? this.outputs
+        : this.outputIndexes
     return source
       .split(',')
       .map((v) => v.trim().toLowerCase())
