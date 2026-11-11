@@ -86,7 +86,6 @@ import '@audiodn/components/player'
   scope="collection"
   id="COLLECTION_ID"
   outputs="hq,lq"
-  size="large"
 ></audiodn-player>
 ```
 
@@ -109,7 +108,7 @@ which delivery outputs are available and which is selected by default.
 | `outputs` | string | `""` | Comma-separated delivery outputs to request, in priority order — the **first is selected by default**. e.g. `"hq,lq"`. |
 | `variants` | string | `""` | **Deprecated.** Same list as `outputs`. Still accepted so existing embeds keep working. If both are set, `variants` wins. |
 | `output-indexes` | string | `""` | **Deprecated.** Same list as `outputs`. Still accepted. Ignored when `outputs` or `variants` is set. |
-| `size` | string | `large` | Layout preset for the `default` variant. Values: `small`, `regular`, `large`. |
+| `size` | string | `regular` | Layout preset for the `default` variant. Values: `x-small`, `small`, `regular`. |
 | `variant` | string | `default` | Layout variant. `default` is the full player (cover art, title, waveform, controls, tracklist). `inline` is a compact play/pause button — with a circular progress ring that fills clockwise from the top — plus the settings menu, and shows no track information (surface it yourself). |
 | `height` | number | `56` | `inline` variant only. Edge size (px) of the square play/pause button. |
 | `locale` | string | `en` | UI language. Values: `en`, `fr`, `es`, `de`. |
@@ -404,7 +403,6 @@ This package includes TypeScript definitions. If you're using TypeScript, you'll
     scope="collection"
     id="COLLECTION_ID"
     outputs="hq,lq"
-    size="large"
   ></audiodn-player>
 
   <script type="module">

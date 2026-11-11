@@ -16,6 +16,11 @@ export class AudioDnCoverArt extends LitElement {
   @property({ type: Object })
   coverImage?: CoverImage
 
+  /**
+   * Cover-image resolution key (`large` | `regular` | `small` | `icon`),
+   * not the player layout size. The player maps layout size via
+   * `coverImageKeyFor` before passing this value.
+   */
   @property({ type: String, attribute: 'size', reflect: true })
   size: string = 'large'
 

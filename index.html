@@ -48,11 +48,27 @@
           <h2>Sizes</h2>
           <p class="desc">The <code>size</code> attribute controls cover art, typography, and play button scaling.</p>
 
-          <div class="variant-label">Small</div>
+          <div class="variant-label">Extra small</div>
           <audiodn-player
             api-key="%VITE_DEMO_PLAYER_API_KEY%"
             scope="track"
             id="aa83275b-3d19-4cf4-99df-92de7530b72c"
+            outputs="hq,lq"
+            size="x-small"
+          ></audiodn-player>
+          <div class="code-block"><pre><code class="language-html">&lt;audiodn-player
+  api-key="YOUR_API_KEY"
+  scope="track"
+  id="TRACK_ID"
+  outputs="hq,lq"
+  size="x-small"
+&gt;&lt;/audiodn-player&gt;</code></pre></div>
+
+          <div class="variant-label">Small</div>
+          <audiodn-player
+            api-key="%VITE_DEMO_PLAYER_API_KEY%"
+            scope="track"
+            id="e6e0f0ba-cf64-4de3-9596-5687440c3185"
             outputs="hq,lq"
             size="small"
           ></audiodn-player>
@@ -64,11 +80,11 @@
   size="small"
 &gt;&lt;/audiodn-player&gt;</code></pre></div>
 
-          <div class="variant-label">Regular</div>
+          <div class="variant-label">Regular (default)</div>
           <audiodn-player
             api-key="%VITE_DEMO_PLAYER_API_KEY%"
             scope="track"
-            id="e6e0f0ba-cf64-4de3-9596-5687440c3185"
+            id="8096a1e7-87da-4d17-b37f-21e04325b90d"
             outputs="hq,lq"
             size="regular"
           ></audiodn-player>
@@ -77,23 +93,6 @@
   scope="track"
   id="TRACK_ID"
   outputs="hq,lq"
-  size="regular"
-&gt;&lt;/audiodn-player&gt;</code></pre></div>
-
-          <div class="variant-label">Large</div>
-          <audiodn-player
-            api-key="%VITE_DEMO_PLAYER_API_KEY%"
-            scope="track"
-            id="8096a1e7-87da-4d17-b37f-21e04325b90d"
-            outputs="hq,lq"
-            size="large"
-          ></audiodn-player>
-          <div class="code-block"><pre><code class="language-html">&lt;audiodn-player
-  api-key="YOUR_API_KEY"
-  scope="track"
-  id="TRACK_ID"
-  outputs="hq,lq"
-  size="large"
 &gt;&lt;/audiodn-player&gt;</code></pre></div>
         </section>
 

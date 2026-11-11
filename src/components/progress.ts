@@ -26,7 +26,7 @@ export class AudioDnProgress extends LitElement {
   max: number = 1
 
   @property({ type: String, attribute: 'size', reflect: true })
-  size: string = 'large'
+  size: string = 'regular'
 
   @property({ type: Object })
   levels?: TrackLevels
@@ -62,7 +62,7 @@ export class AudioDnProgress extends LitElement {
   }
 
   render () {
-    if (this.levels && this.size !== 'small') {
+    if (this.levels && this.size !== 'x-small') {
       return templateLevels.call(this)
     }
 

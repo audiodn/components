@@ -40,6 +40,21 @@ export type Theme = 'auto' | 'dark' | 'light'
 // timer elapses — whichever comes first.
 const LOADER_DURATION_MS = 1000
 
+/**
+ * Map player layout size -> CoverImage resolution key.
+ * Layout scale is x-small / small / regular; the API still serves
+ * large / regular / small / icon cover assets.
+ */
+export const coverImageKeyFor = (
+  size: string
+): 'large' | 'regular' | 'small' =>
+  ({
+    'x-small': 'small',
+    small: 'regular',
+    regular: 'large',
+    large: 'large'
+  } as const)[size] ?? 'large'
+
 @customElement('audiodn-player')
 export class AudioDnPlayer extends LitElement {
   @property({ type: Object })
@@ -74,7 +89,7 @@ export class AudioDnPlayer extends LitElement {
   outputs: string = ''
 
   @property({ type: String, attribute: 'size', reflect: true })
-  size: string = 'large'
+  size: string = 'regular'
 
   // Layout variant. `default` is the full player; `inline` is a compact
   // play/pause button (with a progress ring) plus the settings menu, leaving
@@ -969,7 +984,7 @@ function mainTemplate (this: AudioDnPlayer) {
          aria-label=${t(this.locale, 'player.aria.region')}
          tabindex="0"
          @keydown=${(e: KeyboardEvent) => this.handleKeydown(e)}>
-      <audiodn-cover-art .coverImage=${this.activeCoverImage} .size=${this.size} .locale=${this.locale}></audiodn-cover-art>
+      <audiodn-cover-art .coverImage=${this.activeCoverImage} .size=${coverImageKeyFor(this.size)} .locale=${this.locale}></audiodn-cover-art>
 
       <div class="player-body">
         <div class="player-row-info">
@@ -1108,7 +1123,7 @@ function styles ({
       position: relative;
     }
 
-    :host([size="small"]) {
+    :host([size="x-small"]) {
       --_coverart-size: 80px;
       --_playbutton-size: 34px;
       --_row-info: 44px;
@@ -1122,7 +1137,7 @@ function styles ({
       --adn-settingsmenu-min-touch: 0;
     }
 
-    :host([size="regular"]) {
+    :host([size="small"]) {
       --_coverart-size: 120px;
       --_playbutton-size: 36px;
       --_row-info: 44px;
@@ -1137,7 +1152,7 @@ function styles ({
       --adn-settingsmenu-min-touch: 0;
     }
 
-    :host([size="large"]) {
+    :host([size="regular"]) {
       --_coverart-size: 200px;
       --_playbutton-size: 42px;
       --_row-info: 52px;
@@ -1237,9 +1252,9 @@ function styles ({
       }
     }
 
-    /* ── Small: 2-row grid layout ── */
+    /* ── Extra-small: 2-row grid layout ── */
 
-    :host([size="small"]) {
+    :host([size="x-small"]) {
       .player-body {
         display: grid;
         grid-template-columns: auto auto 1fr auto auto;

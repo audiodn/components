@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { fixture, html } from '@open-wc/testing'
-import { AudioDnPlayer } from '../src/player'
+import { AudioDnPlayer, coverImageKeyFor } from '../src/player'
 
 const mockSessionData = {
   ok: true,
@@ -233,7 +233,7 @@ describe('AudioDnPlayer', () => {
       await createPlayerWithoutSession()
       expect(element.scope).toBe('')
       expect(element.id).toBe('')
-      expect(element.size).toBe('large')
+      expect(element.size).toBe('regular')
       expect(element.state).toBe('paused')
       expect(element.currentTime).toBe(0)
       expect(element.progressMinimum).toBe(0)
@@ -253,6 +253,26 @@ describe('AudioDnPlayer', () => {
       expect(element.id).toBe('col-1')
       expect(element.variants).toBe('hq,lq')
       expect(element.size).toBe('small')
+    })
+
+    it('maps layout size to cover-image resolution keys', () => {
+      expect(coverImageKeyFor('x-small')).toBe('small')
+      expect(coverImageKeyFor('small')).toBe('regular')
+      expect(coverImageKeyFor('regular')).toBe('large')
+      expect(coverImageKeyFor('large')).toBe('large')
+      expect(coverImageKeyFor('unknown')).toBe('large')
+    })
+
+    it('accepts x-small as a layout size attribute', async () => {
+      await createPlayer({
+        'api-key': 'key-abc',
+        scope: 'track',
+        id: 'track-1',
+        variants: 'hq',
+        size: 'x-small',
+      })
+      expect(element.size).toBe('x-small')
+      expect(element.getAttribute('size')).toBe('x-small')
     })
 
     it('does not reflect api-key onto the DOM attribute after property set', async () => {
