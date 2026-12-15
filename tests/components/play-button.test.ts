@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { fixture, html } from '@open-wc/testing'
-import { AudioDnPlayButton } from '../../src/components/play-button'
+import { AudioDnPlayButton, ringSeekFraction } from '../../src/components/play-button'
 import { iconPlay, iconPause } from '../../src/lib/constants'
 
 describe('AudioDnPlayButton', () => {
@@ -159,6 +159,140 @@ describe('AudioDnPlayButton', () => {
       element = await fixture(html`<audiodn-play-button show-progress buffering></audiodn-play-button>`)
       expect(element.shadowRoot?.querySelector('.spinner')).to.exist
       expect(element.shadowRoot?.querySelector('.progress-ring')).to.not.exist
+    })
+  })
+
+  describe('Preview window on the ring', () => {
+    it('defaults the playable window to the full track', () => {
+      expect(element.progressMin).toBe(0)
+      expect(element.progressMax).toBe(1)
+    })
+
+    it('exposes the window as CSS vars (percent) for the ring segments', async () => {
+      element = await fixture(html`<audiodn-play-button show-progress></audiodn-play-button>`)
+      element.progressMin = 0.25
+      element.progressMax = 0.5
+      element.progress = 0.375
+      await element.updateComplete
+      const ring = element.shadowRoot?.querySelector<HTMLElement>('.progress-ring')
+      expect(ring?.style.getPropertyValue('--_pb-min')).toBe('25')
+      expect(ring?.style.getPropertyValue('--_pb-max')).toBe('50')
+      expect(ring?.style.getPropertyValue('--_pb-progress')).toBe('37.5')
+    })
+
+    it('clamps the painted progress into the playable window', async () => {
+      element = await fixture(html`<audiodn-play-button show-progress></audiodn-play-button>`)
+      element.progressMin = 0.25
+      element.progressMax = 0.5
+      element.progress = 0.9
+      await element.updateComplete
+      let ring = element.shadowRoot?.querySelector<HTMLElement>('.progress-ring')
+      expect(ring?.style.getPropertyValue('--_pb-progress')).toBe('50')
+      element.progress = 0.1
+      await element.updateComplete
+      ring = element.shadowRoot?.querySelector<HTMLElement>('.progress-ring')
+      expect(ring?.style.getPropertyValue('--_pb-progress')).toBe('25')
+    })
+  })
+
+  describe('ringSeekFraction', () => {
+    // Ring annulus between radii 20 and 30 (offsets are dx, dy from centre).
+    it('maps the top of the ring to 0 and proceeds clockwise', () => {
+      expect(ringSeekFraction(0, -25, 20, 30, 0, 1)).toBeCloseTo(0)
+      expect(ringSeekFraction(25, 0, 20, 30, 0, 1)).toBeCloseTo(0.25)
+      expect(ringSeekFraction(0, 25, 20, 30, 0, 1)).toBeCloseTo(0.5)
+      expect(ringSeekFraction(-25, 0, 20, 30, 0, 1)).toBeCloseTo(0.75)
+    })
+
+    it('returns null inside the button and outside the ring', () => {
+      expect(ringSeekFraction(0, 0, 20, 30, 0, 1)).toBeNull()
+      expect(ringSeekFraction(10, 0, 20, 30, 0, 1)).toBeNull()
+      expect(ringSeekFraction(40, 0, 20, 30, 0, 1)).toBeNull()
+    })
+
+    it('clamps the fraction into the playable window', () => {
+      // Top of the ring is before the preview starts -> seek to its start.
+      expect(ringSeekFraction(0, -25, 20, 30, 0.25, 0.5)).toBe(0.25)
+      // Bottom-left is past the preview end -> seek to its end.
+      expect(ringSeekFraction(-18, 18, 20, 30, 0.25, 0.5)).toBe(0.5)
+      // Inside the window passes through untouched.
+      expect(ringSeekFraction(25, 0, 20, 30, 0.25, 0.5)).toBeCloseTo(0.25)
+    })
+  })
+
+  describe('Ring seek (mouse)', () => {
+    // jsdom has no PointerEvent constructor; a MouseEvent carrying a
+    // pointerType field exercises the same handler path.
+    const pointerDown = (init: { clientX: number, clientY: number, pointerType: string }) => {
+      const e = new MouseEvent('pointerdown', { ...init, bubbles: true })
+      Object.defineProperty(e, 'pointerType', { value: init.pointerType })
+      Object.defineProperty(e, 'pointerId', { value: 1 })
+      return e as PointerEvent
+    }
+
+    const stubRingGeometry = (el: AudioDnPlayButton) => {
+      const ring = el.shadowRoot!.querySelector<HTMLElement>('.progress-ring')!
+      // 64px ring centred on (32, 32); annulus roughly radii 22..32.
+      ring.getBoundingClientRect = () =>
+        ({ x: 0, y: 0, left: 0, top: 0, right: 64, bottom: 64, width: 64, height: 64, toJSON: () => '' }) as DOMRect
+      ring.style.setProperty('--_pb-ring-w', '10px')
+      return ring
+    }
+
+    it('seeks instead of toggling when the ring is pressed', async () => {
+      element = await fixture(html`<audiodn-play-button show-progress seekable></audiodn-play-button>`)
+      stubRingGeometry(element)
+      const seekSpy = vi.fn()
+      const clickSpy = vi.fn()
+      element.addEventListener('adni-seek', seekSpy)
+      element.addEventListener('adni-click', clickSpy)
+
+      const button = element.shadowRoot!.querySelector('button')!
+      // Right-hand point of the ring (due east) = 25% of the track.
+      button.dispatchEvent(pointerDown({ clientX: 57, clientY: 32, pointerType: 'mouse' }))
+      expect(seekSpy).toHaveBeenCalledTimes(1)
+      expect((seekSpy.mock.calls[0][0] as CustomEvent).detail).toBeCloseTo(0.25)
+
+      // The click that follows a ring press must not also toggle playback.
+      button.click()
+      expect(clickSpy).not.toHaveBeenCalled()
+    })
+
+    it('still toggles when the button centre is pressed', async () => {
+      element = await fixture(html`<audiodn-play-button show-progress seekable></audiodn-play-button>`)
+      stubRingGeometry(element)
+      const seekSpy = vi.fn()
+      const clickSpy = vi.fn()
+      element.addEventListener('adni-seek', seekSpy)
+      element.addEventListener('adni-click', clickSpy)
+
+      const button = element.shadowRoot!.querySelector('button')!
+      button.dispatchEvent(pointerDown({ clientX: 32, clientY: 32, pointerType: 'mouse' }))
+      button.click()
+      expect(seekSpy).not.toHaveBeenCalled()
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('ignores touch presses on the ring (mouse-only seek)', async () => {
+      element = await fixture(html`<audiodn-play-button show-progress seekable></audiodn-play-button>`)
+      stubRingGeometry(element)
+      const seekSpy = vi.fn()
+      element.addEventListener('adni-seek', seekSpy)
+
+      const button = element.shadowRoot!.querySelector('button')!
+      button.dispatchEvent(pointerDown({ clientX: 57, clientY: 32, pointerType: 'touch' }))
+      expect(seekSpy).not.toHaveBeenCalled()
+    })
+
+    it('does not seek when seekable is off', async () => {
+      element = await fixture(html`<audiodn-play-button show-progress></audiodn-play-button>`)
+      stubRingGeometry(element)
+      const seekSpy = vi.fn()
+      element.addEventListener('adni-seek', seekSpy)
+
+      const button = element.shadowRoot!.querySelector('button')!
+      button.dispatchEvent(pointerDown({ clientX: 57, clientY: 32, pointerType: 'mouse' }))
+      expect(seekSpy).not.toHaveBeenCalled()
     })
   })
 

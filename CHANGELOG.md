@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- Inline player: the progress ring is seekable with a mouse. Hovering widens and thickens the ring (floating over the page, no layout shift) with a playhead dot; click or drag on the ring to seek. Touch presses still toggle play/pause. New theming vars: `--adn-playbutton-progress-width-hover`, `--adn-playbutton-progress-hover-grow`.
+- Inline player: preview outputs render as a bounded slice of the ring — only the preview range is solid, the rest of the track is hatched with boundary ticks (`--adn-playbutton-progress-unavailable`, `--adn-playbutton-progress-boundary`), and ring seeking is clamped inside the slice.
+- Inline recorder: while recording, the ring around the record button follows the live voice level (fast attack, smooth decay) instead of the fixed pulse, so it is obvious the microphone is hearing you. The fixed pulse remains as the fallback when no analyser is available.
+
 ## 0.6.0
 
 ### Breaking

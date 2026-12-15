@@ -5,6 +5,7 @@ import {
   DEFAULT_RECORDER_BITRATE,
   DEFAULT_RECORDER_CODEC,
   mimeCandidatesForCodec,
+  nextInlineLevel,
   resolveRecorderBitrate,
   resolveRecorderCodec,
 } from '../src/recorder'
@@ -168,6 +169,18 @@ describe('AudiodnRecorder', () => {
       expect(resolveRecorderBitrate(321)).toBe(64)
       expect(resolveRecorderBitrate('nope')).toBe(64)
       expect(resolveRecorderBitrate(128)).toBe(128)
+    })
+
+    it('inline level meter attacks instantly and decays smoothly', () => {
+      // Louder input is shown at once.
+      expect(nextInlineLevel(0.2, 0.9)).toBeCloseTo(0.9)
+      // Quieter input falls gradually instead of snapping to silence.
+      const decayed = nextInlineLevel(0.9, 0.1)
+      expect(decayed).toBeGreaterThan(0.1)
+      expect(decayed).toBeLessThan(0.9)
+      // Amplitudes are clamped to the 0..1 display range.
+      expect(nextInlineLevel(0, 5)).toBe(1)
+      expect(nextInlineLevel(0, -1)).toBe(0)
     })
 
     it('prefers opus MIME candidates before the global list', () => {
@@ -841,6 +854,26 @@ describe('AudiodnRecorder', () => {
       await element.updateComplete
       expect(element.mode).toBe('recording')
       expect(element.shadowRoot?.querySelector('.recorder-inline-record.is-recording')).to.exist
+    })
+
+    it('publishes the live voice level for the recording ring while recording', async () => {
+      await createRecorder({ 'api-key': 'key-1', variant: 'inline' })
+      await element.startRecording()
+      await element.updateComplete
+      // The ring is driven live (not by the fixed pulse) when levels run.
+      const ring = element.shadowRoot?.querySelector('.recorder-inline-ring')
+      expect(ring?.classList.contains('is-live')).toBe(true)
+      expect(element.style.getPropertyValue('--_inline-level')).not.toBe('')
+      element.stopRecording()
+      expect(element.style.getPropertyValue('--_inline-level')).toBe('0')
+    })
+
+    it('does not publish a live level in the panel variant', async () => {
+      await createRecorder({ 'api-key': 'key-1' })
+      await element.startRecording()
+      await element.updateComplete
+      expect(element.style.getPropertyValue('--_inline-level')).toBe('')
+      element.stopRecording()
     })
 
     it('shows a confirm button and contextual menu in preview', async () => {

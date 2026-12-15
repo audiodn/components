@@ -1026,10 +1026,14 @@ function inlineTemplate (this: AudioDnPlayer) {
          @keydown=${(e: KeyboardEvent) => this.handleKeydown(e)}>
       <audiodn-play-button
         @adni-click=${this.handlePlayButtonClick}
+        @adni-seek=${this.handleUISeek}
         .state=${buttonState}
         .buffering=${this.isBuffering}
         .progress=${this.inlineProgress()}
+        .progressMin=${this.progressMinimum}
+        .progressMax=${this.progressMaximum}
         .showProgress=${true}
+        .seekable=${true}
         .isDark=${this.activeColorIsDark}
         .locale=${this.locale}></audiodn-play-button>
       <audiodn-settings-menu

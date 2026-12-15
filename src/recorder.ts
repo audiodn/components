@@ -302,6 +302,17 @@ export class AudiodnRecorder extends LitElement {
   private _liveRafId: number | null = null
   private _liveLevelsBuf: number[] = []
 
+  /**
+   * True while the live analyser runs, so the inline ring can follow the
+   * voice level; false in the fallback path, where the ring keeps its
+   * plain pulse. Only flips when recording starts/stops.
+   */
+  @state()
+  _levelLive: boolean = false
+
+  /** Smoothed display level (0..1) behind the inline `--_inline-level` var. */
+  private _inlineLevel = 0
+
   static styles = styles({ globalReset, globalVariables })
 
   render () {
@@ -950,6 +961,7 @@ export class AudiodnRecorder extends LitElement {
       this._liveAudioCtx = ctx
       this._liveAnalyser = analyser
       this._liveSource = source
+      this._levelLive = true
       this._liveLevelsBuf = Array.from({ length: WAVEFORM_BARS }, () => 0.08)
       this.levels = [...this._liveLevelsBuf]
       this.tickLiveLevels()
@@ -977,11 +989,24 @@ export class AudiodnRecorder extends LitElement {
     if (this._liveLevelsBuf.length > WAVEFORM_BARS) {
       this._liveLevelsBuf.shift()
     }
-    this.levels = [...this._liveLevelsBuf]
+    if (this.isInline()) {
+      // The inline variant has no waveform to feed; publish just the current
+      // slice of level for its ring. Writing the CSS var directly (instead
+      // of a reactive state) avoids a Lit re-render on every frame.
+      this._inlineLevel = nextInlineLevel(this._inlineLevel, this.isPaused ? 0 : amp)
+      this.style.setProperty('--_inline-level', this._inlineLevel.toFixed(3))
+    } else {
+      this.levels = [...this._liveLevelsBuf]
+    }
     this._liveRafId = requestAnimationFrame(this.tickLiveLevels)
   }
 
   private stopLiveLevels () {
+    this._levelLive = false
+    if (this.isInline()) {
+      this._inlineLevel = 0
+      this.style.setProperty('--_inline-level', '0')
+    }
     if (this._liveRafId !== null) {
       cancelAnimationFrame(this._liveRafId)
       this._liveRafId = null
@@ -1536,6 +1561,18 @@ function pad2 (n: number): string {
   return String(n).padStart(2, '0')
 }
 
+/**
+ * Smooth one amplitude reading into the inline level meter. Attacks are
+ * instant (speech shows up the moment it happens); releases decay toward
+ * the quieter reading so the ring falls back gently between syllables
+ * instead of flickering off. Input is clamped to the 0..1 display range.
+ */
+export function nextInlineLevel (prev: number, amp: number): number {
+  const target = Math.min(1, Math.max(0, amp))
+  if (target >= prev) return target
+  return Math.max(target, prev * 0.82)
+}
+
 function fallbackLevels (): number[] {
   return Array.from({ length: WAVEFORM_BARS }, (_, i) => {
     const t = i / WAVEFORM_BARS
@@ -1780,7 +1817,7 @@ function inlineIdleRecording (this: AudiodnRecorder) {
               : t(this.locale, 'recorder.aria.start')}
           @click=${() => this.handleMicClick()}
         >
-          <span class="recorder-inline-ring" aria-hidden="true"></span>
+          <span class="recorder-inline-ring ${recording && this._levelLive ? 'is-live' : ''}" aria-hidden="true"></span>
           ${counting
             ? html`<span class="recorder-inline-count" aria-live="assertive">${this.countdownValue}</span>`
             : html`<span class="recorder-inline-icon">${recording ? iconStop : iconMic}</span>`}
@@ -2641,6 +2678,21 @@ function styles ({
       animation: adn-inline-pulse 1.4s ease-out infinite;
     }
 
+    /* Live level ring: instead of the metronome pulse, the ring breathes
+       with the voice itself — one real-time slice of volume published as
+       --_inline-level (0 = silence .. 1 = loud) by the analyser tick. At
+       rest it hugs the button, faint; speech pushes it outward, thicker
+       and fully opaque, so it is obvious the mic is hearing you. */
+    .recorder-inline-record.is-recording .recorder-inline-ring.is-live {
+      animation: none;
+      border-style: solid;
+      border-color: var(--_color-error);
+      border-width: calc(2px + var(--_inline-level, 0) * 3px);
+      opacity: calc(0.35 + var(--_inline-level, 0) * 0.65);
+      transform: scale(calc(1.04 + var(--_inline-level, 0) * 0.38));
+      transition: transform 90ms linear, opacity 90ms linear, border-width 90ms linear;
+    }
+
     .recorder-inline-record.is-counting .recorder-inline-ring {
       opacity: 1;
       border: 3px solid rgba(var(--_color-accent-rgb), 0.7);
@@ -2785,6 +2837,7 @@ function styles ({
       .recorder-progress-bar { transition: none; }
       .recorder-inline-record:hover:not(:disabled) { transform: none; }
       .recorder-inline-record.is-recording .recorder-inline-ring { animation: none; }
+      .recorder-inline-record.is-recording .recorder-inline-ring.is-live { transform: none; transition: none; }
       .recorder-inline-record.is-counting .recorder-inline-ring { animation: none; }
       .recorder-inline-ring--spin { animation: none; opacity: 0; }
     }

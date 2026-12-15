@@ -109,7 +109,7 @@ which delivery outputs are available and which is selected by default.
 | `variants` | string | `""` | **Deprecated.** Same list as `outputs`. Still accepted so existing embeds keep working. If both are set, `variants` wins. |
 | `output-indexes` | string | `""` | **Deprecated.** Same list as `outputs`. Still accepted. Ignored when `outputs` or `variants` is set. |
 | `size` | string | `regular` | Layout preset for the `default` variant. Values: `x-small`, `small`, `regular`. |
-| `variant` | string | `default` | Layout variant. `default` is the full player (cover art, title, waveform, controls, tracklist). `inline` is a compact play/pause button — with a circular progress ring that fills clockwise from the top — plus the settings menu, and shows no track information (surface it yourself). |
+| `variant` | string | `default` | Layout variant. `default` is the full player (cover art, title, waveform, controls, tracklist). `inline` is a compact play/pause button — with a circular progress ring that fills clockwise from the top — plus the settings menu, and shows no track information (surface it yourself). With a mouse, hovering the ring thickens it for click/drag seeking without shifting layout (touch always toggles). For a preview output the ring marks only the preview slice as playable (the rest is hatched with boundary ticks) and seeking is clamped to the slice. |
 | `height` | number | `56` | `inline` variant only. Edge size (px) of the square play/pause button. |
 | `locale` | string | `en` | UI language. Values: `en`, `fr`, `es`, `de`. |
 | `volume` | number | `0.7` | Initial volume, `0`–`1`. Persisted to `sessionStorage` after the user changes it. |
@@ -235,7 +235,7 @@ You must provide **either** `api-key` **or** `upload-session-id`.
 | `max-duration` | number | `0` | Max recording length in seconds. `0` = unlimited. |
 | `countdown` | number | `3` | Pre-record countdown length (`3` → 3‑2‑1). `0` skips the countdown and starts immediately. |
 | `auto-hide` | boolean | `false` | After a successful upload, sets the host to `display: none`. |
-| `variant` | string | `panel` | Layout preset. `panel` (a.k.a. `regular`) is the full panel with waveform, timers, and separate controls. `inline` is a compact two-button layout: a record button (with a source menu when more than one mic is available) that animates while recording, then a confirm button plus a contextual preview/delete menu. |
+| `variant` | string | `panel` | Layout preset. `panel` (a.k.a. `regular`) is the full panel with waveform, timers, and separate controls. `inline` is a compact two-button layout: a record button (with a source menu when more than one mic is available) whose ring follows the live voice level while recording, then a confirm button plus a contextual preview/delete menu. |
 | `height` | number | `56` | `inline` variant only. Edge size (px) of the square icon buttons; all inline buttons share this size. |
 | `codec` | string | `opus` | Desired capture codec. Allowed: `opus`, `aac`. Other values fall back to `opus`. |
 | `bitrate` | number | `64` | Target bitrate in kbps (`audioBitsPerSecond`). Valid 8–320; invalid values fall back to `64`. If unsupported, recording continues without an explicit bitrate. |

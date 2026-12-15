@@ -337,6 +337,37 @@ describe('AudioDnPlayer', () => {
       expect(element.inlineProgress()).toBeCloseTo(0.5)
       expect(btn?.progress).toBeCloseTo(0.5)
     })
+
+    it('makes the ring seekable and forwards the full window for a normal variant', async () => {
+      await createPlayer({ variant: 'inline' })
+      const btn = element.shadowRoot?.querySelector('audiodn-play-button') as any
+      expect(btn?.seekable).toBe(true)
+      expect(btn?.progressMin).toBe(0)
+      expect(btn?.progressMax).toBe(1)
+    })
+
+    it('forwards the preview window to the ring for a preview variant', async () => {
+      await createPlayer({ variant: 'inline' })
+      // Track is 180s; preview covers 45s..90s (25%..50%).
+      element.selectVariant({
+        ...element.activeVariant,
+        isPreview: true,
+        preview: { offsetStart: 45, offsetEnd: 90, duration: 45 },
+      } as any)
+      await element.updateComplete
+      const btn = element.shadowRoot?.querySelector('audiodn-play-button') as any
+      expect(btn?.progressMin).toBeCloseTo(0.25)
+      expect(btn?.progressMax).toBeCloseTo(0.5)
+    })
+
+    it('seeks when the play button ring emits adni-seek', async () => {
+      await createPlayer({ variant: 'inline' })
+      const btn = element.shadowRoot?.querySelector('audiodn-play-button') as any
+      btn.dispatchEvent(new CustomEvent('adni-seek', { detail: 0.5 }))
+      // 50% of the 180s track; non-preview seeks land verbatim.
+      expect(element.audio.currentTime).toBe(90)
+      expect(element.currentTime).toBe(90)
+    })
   })
 
   describe('Autoplay', () => {
