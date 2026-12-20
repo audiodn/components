@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { getPlaySession, getPlaySessionTrack, createUploadSession, getTrackUploadUrl } from '../../src/lib/api'
+import { getPlaySession, getPlaySessionTrack, createUploadSession, getTrackUploadUrl, previewWindow } from '../../src/lib/api'
 
 function jsonResponse (body: unknown, ok = true, status = 200) {
   return { ok, status, json: async () => body } as unknown as Response
@@ -81,5 +81,33 @@ describe('api — Accept-Language forwarding', () => {
     const h = headers()
     expect(h['Accept-Language']).toBe('fr')
     expect(h['Content-Type']).toBe('application/json')
+  })
+})
+
+describe('previewWindow', () => {
+  const previewType = { variant_type: { id: 'preview' } }
+  const transcodeType = { variant_type: { id: 'transcode' } }
+
+  it('reads the clip window from a preview output', () => {
+    expect(previewWindow({ variant: previewType, data: { capture_start: 30, capture_end: 60, duration: 30 } }))
+      .toEqual({ offsetStart: 30, offsetEnd: 60, duration: 30 })
+  })
+
+  it('treats a full output as full even when it carries data', () => {
+    expect(previewWindow({ variant: transcodeType, data: { capture_start: 30, capture_end: 60, duration: 30 } })).toBeNull()
+    expect(previewWindow({ variant: transcodeType, data: { duration: 180, extension: 'mp3' } })).toBeNull()
+  })
+
+  it('ignores missing, empty, or invalid windows', () => {
+    expect(previewWindow({ variant: previewType })).toBeNull()
+    expect(previewWindow({ variant: previewType, data: null })).toBeNull()
+    expect(previewWindow({ variant: previewType, data: {} })).toBeNull()
+    expect(previewWindow({ variant: previewType, data: { capture_start: 60, capture_end: 30 } })).toBeNull()
+    expect(previewWindow({ data: { capture_start: 'x', capture_end: 10 } })).toBeNull()
+  })
+
+  it('falls back to the window when the type is absent and derives duration', () => {
+    expect(previewWindow({ variant: {}, data: { capture_start: 10, capture_end: 40 } }))
+      .toEqual({ offsetStart: 10, offsetEnd: 40, duration: 30 })
   })
 })

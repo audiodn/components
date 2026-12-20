@@ -140,7 +140,7 @@ export class AudioDnPlayButton extends LitElement {
   }
 
   private dispatchSeek (fraction: number) {
-    this.dispatchEvent(new CustomEvent('adni-seek', { detail: fraction }))
+    this.dispatchEvent(new CustomEvent('adni-seek', { detail: fraction, bubbles: true, composed: true }))
   }
 
   handlePointerDown (e: PointerEvent) {

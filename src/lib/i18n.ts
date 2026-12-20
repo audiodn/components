@@ -48,6 +48,12 @@ export type MessageKey =
   | 'uploader.notify.noAudioFiles'
   | 'uploader.notify.limitExceeded'
   | 'uploader.error.tryAgain'
+  | 'uploader.error.noSession'
+  | 'uploader.error.noUploadUrl'
+  | 'uploader.error.status'
+  | 'uploader.error.network'
+  | 'uploader.error.cancelled'
+  | 'uploader.error.generic'
   | 'uploader.aria.loading'
   | 'uploader.loadingText'
   | 'uploader.aria.fileArea'
@@ -141,6 +147,12 @@ const en: Messages = {
   'uploader.notify.noAudioFiles': 'No audio files detected. Please select audio files.',
   'uploader.notify.limitExceeded': 'You can upload at most {limit} file(s).',
   'uploader.error.tryAgain': 'Try again',
+  'uploader.error.noSession': 'No active upload session',
+  'uploader.error.noUploadUrl': 'Could not start the upload',
+  'uploader.error.status': 'Upload failed (error {status})',
+  'uploader.error.network': 'Upload failed: network error',
+  'uploader.error.cancelled': 'Upload cancelled',
+  'uploader.error.generic': 'Upload failed',
   'uploader.aria.loading': 'Loading uploader',
   'uploader.loadingText': 'Loading…',
   'uploader.aria.fileArea': 'File upload area',
@@ -233,6 +245,12 @@ const fr: Messages = {
   'uploader.notify.noAudioFiles': 'Aucun fichier audio détecté. Veuillez sélectionner des fichiers audio.',
   'uploader.notify.limitExceeded': 'Vous ne pouvez téléverser que {limit} fichier(s).',
   'uploader.error.tryAgain': 'Réessayer',
+  'uploader.error.noSession': 'Aucune session de téléversement active',
+  'uploader.error.noUploadUrl': 'Impossible de démarrer le téléversement',
+  'uploader.error.status': 'Échec du téléversement (erreur {status})',
+  'uploader.error.network': 'Échec du téléversement : erreur réseau',
+  'uploader.error.cancelled': 'Téléversement annulé',
+  'uploader.error.generic': 'Échec du téléversement',
   'uploader.aria.loading': 'Chargement du téléverseur',
   'uploader.loadingText': 'Chargement…',
   'uploader.aria.fileArea': 'Zone de téléversement de fichiers',
@@ -325,6 +343,12 @@ const es: Messages = {
   'uploader.notify.noAudioFiles': 'No se detectaron archivos de audio. Selecciona archivos de audio.',
   'uploader.notify.limitExceeded': 'Solo puedes subir {limit} archivo(s).',
   'uploader.error.tryAgain': 'Intentar de nuevo',
+  'uploader.error.noSession': 'No hay una sesión de subida activa',
+  'uploader.error.noUploadUrl': 'No se pudo iniciar la subida',
+  'uploader.error.status': 'La subida falló (error {status})',
+  'uploader.error.network': 'La subida falló: error de red',
+  'uploader.error.cancelled': 'Subida cancelada',
+  'uploader.error.generic': 'La subida falló',
   'uploader.aria.loading': 'Cargando el cargador',
   'uploader.loadingText': 'Cargando…',
   'uploader.aria.fileArea': 'Área de subida de archivos',
@@ -417,6 +441,12 @@ const de: Messages = {
   'uploader.notify.noAudioFiles': 'Keine Audiodateien erkannt. Bitte wählen Sie Audiodateien aus.',
   'uploader.notify.limitExceeded': 'Sie können höchstens {limit} Datei(en) hochladen.',
   'uploader.error.tryAgain': 'Erneut versuchen',
+  'uploader.error.noSession': 'Keine aktive Upload-Sitzung',
+  'uploader.error.noUploadUrl': 'Upload konnte nicht gestartet werden',
+  'uploader.error.status': 'Upload fehlgeschlagen (Fehler {status})',
+  'uploader.error.network': 'Upload fehlgeschlagen: Netzwerkfehler',
+  'uploader.error.cancelled': 'Upload abgebrochen',
+  'uploader.error.generic': 'Upload fehlgeschlagen',
   'uploader.aria.loading': 'Uploader wird geladen',
   'uploader.loadingText': 'Wird geladen…',
   'uploader.aria.fileArea': 'Datei-Upload-Bereich',

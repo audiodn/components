@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+
+- Player host events on the element (bubbling, composed): `adn-play`, `adn-pause`, `adn-ended`, `adn-timeupdate` (≤ every 250 ms), `adn-track-change`, `adn-output-selected`. Each carries `{ trackId, output, isPreview, currentTime, duration }`, so pages can track listens or prompt a purchase when a preview ends.
+- Uploader `upload-progress` event `{ file, trackId, progress, loaded, total }`.
+- `REFERENCE.md` and `reference.json` (exported as `@audiodn/components/reference.json`): every attribute, event, and `--adn-*` variable, generated from source (`npm run reference`; tests fail when stale).
+
+### Fixed
+
+- Uploader accepts audio files with an empty or generic MIME type by extension (e.g. `.flac` / `.m4a` on Windows, `.opus` on older Safari).
+- Uploader error messages are localized (en, fr, es, de).
+- Preview detection uses the output type and a valid capture window, so full outputs that carry metadata are never clipped and malformed preview data no longer breaks playback.
+- Internal seek events are composed.
+- Settings-menu icon color variable is `--adn-settingsmenu-color-icon` (the misspelled `--adn-settingsmenur-color-icon` still works).
+
 ## 0.7.0
 
 ### Added

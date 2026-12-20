@@ -103,6 +103,8 @@ export class AudioDnProgress extends LitElement {
     this.dispatchEvent(
       new CustomEvent('adni-seek', {
         detail: Number.parseFloat(value),
+        bubbles: true,
+        composed: true,
       })
     )
   }

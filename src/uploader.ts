@@ -37,24 +37,31 @@ const LOADER_DURATION_MS = 1000
 
 @customElement('audiodn-uploader')
 export class AudiodnUploader extends LitElement {
+  /** Server-minted upload session id. Use this or `api-key`, not both. */
   @property({ type: String, attribute: 'upload-session-id' })
   uploadSessionId?: string
 
+  /** Scoped Client-Side Uploader key; the component creates its own upload sessions. Never an API Access key. */
   @property({ type: String, attribute: 'api-key' })
   apiKey?: string
 
+  /** Collection that receives the files, when the key or session is not already collection-scoped. */
   @property({ type: String, attribute: 'collection-id' })
   collectionId?: string
 
+  /** Accent color (hex) for buttons and progress. */
   @property({ type: String, attribute: 'accent-color' })
   accentColor: string = '#fe008a'
 
+  /** `auto` (follows the OS), `dark`, or `light`. */
   @property({ type: String, attribute: 'theme', reflect: true })
   theme: Theme = 'auto'
 
+  /** UI language: `en`, `fr`, `es`, or `de`. */
   @property({ type: String, attribute: 'locale', reflect: true })
   locale: Locale = 'en'
 
+  /** Disable selecting and dropping files. */
   @property({ type: Boolean, attribute: 'disabled' })
   disabled: boolean = false
 
@@ -374,7 +381,7 @@ export class AudiodnUploader extends LitElement {
 
   private async uploadFile (file: UploadingFile) {
     if (!this.sessionData?.upload_session_id) {
-      file.uploadError = 'No active upload session'
+      file.uploadError = t(this.locale, 'uploader.error.noSession')
       this.requestUpdate()
       return
     }
@@ -388,7 +395,7 @@ export class AudiodnUploader extends LitElement {
       )
 
       if (!uploadData?.track_upload.upload_url) {
-        file.uploadError = 'Failed to get upload URL'
+        file.uploadError = t(this.locale, 'uploader.error.noUploadUrl')
         this.requestUpdate()
         return
       }
@@ -408,6 +415,11 @@ export class AudiodnUploader extends LitElement {
             lastProgressUpdate = now
             file.uploadProgress = (event.loaded / event.total) * 100
             this.requestUpdate()
+            this.dispatchEvent(new CustomEvent('upload-progress', {
+              detail: { file, trackId: file.trackId, progress: file.uploadProgress, loaded: event.loaded, total: event.total },
+              bubbles: true,
+              composed: true
+            }))
           }
         }
       }
@@ -430,7 +442,7 @@ export class AudiodnUploader extends LitElement {
           file._removeTimeout = timeout
           this._removeTimeouts.push(timeout)
         } else {
-          file.uploadError = `Upload failed with status ${xhr.status}`
+          file.uploadError = t(this.locale, 'uploader.error.status', { status: xhr.status })
           this.notify('error', t(this.locale, 'uploader.notify.uploadFailed', { filename: file.name }), {
             action: { label: t(this.locale, 'action.retry'), onClick: () => this.retryUpload(file) },
           })
@@ -440,7 +452,7 @@ export class AudiodnUploader extends LitElement {
       }
 
       xhr.onerror = () => {
-        file.uploadError = 'Upload failed: network error'
+        file.uploadError = t(this.locale, 'uploader.error.network')
         file.xhr = undefined
         this.notify('error', t(this.locale, 'uploader.notify.networkError', { filename: file.name }), {
           action: { label: t(this.locale, 'action.retry'), onClick: () => this.retryUpload(file) },
@@ -450,7 +462,7 @@ export class AudiodnUploader extends LitElement {
 
       xhr.send(file)
     } catch (err) {
-      file.uploadError = err instanceof Error ? err.message : 'Upload failed'
+      file.uploadError = err instanceof Error && err.message ? err.message : t(this.locale, 'uploader.error.generic')
       file.xhr = undefined
       // `file.uploadError` can be a server message; pass it through untranslated.
       this.notify('error', t(this.locale, 'uploader.notify.uploadFailedDetail', { filename: file.name, error: file.uploadError }), {
@@ -463,7 +475,7 @@ export class AudiodnUploader extends LitElement {
   cancelUpload (file: UploadingFile) {
     if (file.xhr) {
       file.xhr.abort()
-      file.uploadError = 'Upload cancelled'
+      file.uploadError = t(this.locale, 'uploader.error.cancelled')
       file.xhr = undefined
       this.requestUpdate()
     }
@@ -489,9 +501,7 @@ export class AudiodnUploader extends LitElement {
   }
 
   private handleFiles (files: FileList) {
-    const audioFiles = Array.from(files).filter(file => {
-      return file.type.startsWith('audio/')
-    })
+    const audioFiles = Array.from(files).filter(isAudioFile)
 
     if (audioFiles.length === 0) {
       this.notify('warning', t(this.locale, 'uploader.notify.noAudioFiles'))
@@ -1046,4 +1056,21 @@ function styles ({
       .uploader-upload-container { animation: none; }
     }
   `
+}
+
+// Browsers report an empty (or generic) MIME type for common audio formats on
+// some systems (e.g. .flac / .m4a on Windows, .opus on older Safari). Accept
+// those by extension so drag-and-drop and the file picker behave the same.
+const AUDIO_EXTENSIONS = new Set([
+  'mp3', 'wav', 'wave', 'flac', 'aac', 'm4a', 'm4b', 'mp4', 'ogg', 'oga', 'opus',
+  'webm', 'aif', 'aiff', 'aifc', 'caf', 'wma', 'amr', 'alac', 'mka', '3gp',
+])
+const GENERIC_TYPES = new Set(['', 'application/octet-stream', 'video/mp4', 'video/ogg', 'video/webm', 'video/3gpp'])
+
+export function isAudioFile (file: { name: string, type: string }): boolean {
+  const type = (file.type || '').toLowerCase()
+  if (type.startsWith('audio/')) return true
+  if (!GENERIC_TYPES.has(type)) return false
+  const ext = file.name.toLowerCase().split('.').pop() || ''
+  return AUDIO_EXTENSIONS.has(ext)
 }

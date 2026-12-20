@@ -16,24 +16,31 @@ export class AudioDnWaveform extends LitElement {
   @property({ type: Array })
   levels: number[] = []
 
+  /** Height in px. */
   @property({ type: Number })
   height = 120
 
+  /** Bar color. */
   @property({ type: String, attribute: 'line-color' })
   lineColor = '#888888'
 
+  /** Bar width in px. */
   @property({ type: Number, attribute: 'line-width' })
   lineWidth = 2
 
+  /** Gap between bars in px. */
   @property({ type: Number })
   gap = 3
 
+  /** Style: `vertical`, `reflection`, or `wavy`. */
   @property({ type: String })
   variant = 'vertical'
 
+  /** Language for accessible labels: `en`, `fr`, `es`, or `de`. */
   @property({ type: String, attribute: 'locale' })
   locale: Locale = 'en'
 
+  /** How strongly quiet passages are scaled up (0–1). */
   @property({ type: Number, attribute: 'scale-strength' })
   scaleStrength = 0.4
 
@@ -49,21 +56,27 @@ export class AudioDnWaveform extends LitElement {
   @property({ type: Number, attribute: 'reflection-opacity' })
   reflectionOpacity = 0.55
 
+  /** Start of the highlighted range (0–1). */
   @property({ type: Number, attribute: 'highlight-from' })
   highlightFrom = 0
 
+  /** Width of the highlighted range (0–1). */
   @property({ type: Number, attribute: 'highlight-width' })
   highlightWidth = 1
 
+  /** Start of the visible range (0–1). */
   @property()
   min: number = 0
 
+  /** End of the visible range (0–1). */
   @property()
   max: number = 1
 
+  /** Track length in seconds (for accessible labels). */
   @property({ type: Number })
   duration: number = 0
 
+  /** Playback position (0–1); bars before it use the progress color. */
   @property({ type: Number })
   progress: number = 0
 

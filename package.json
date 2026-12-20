@@ -1,6 +1,6 @@
 {
   "name": "@audiodn/components",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Custom web components for Audio Delivery Network",
   "type": "module",
   "main": "./dist/index.js",
@@ -26,13 +26,16 @@
     "./waveform": {
       "import": "./dist/waveform.js",
       "types": "./dist/waveform.d.ts"
-    }
+    },
+    "./reference.json": "./reference.json"
   },
   "files": [
     "dist",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "reference.json",
+    "REFERENCE.md"
   ],
   "keywords": [
     "audio",
@@ -74,7 +77,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --mode demo && npm run build:types",
+    "build": "tsc --noEmit && vite build && vite build --mode demo && npm run build:types && npm run reference:check",
     "build:lib": "tsc --noEmit && vite build",
     "build:demo": "tsc --noEmit && vite build --mode demo",
     "build:types": "tsc --project tsconfig.build.json --emitDeclarationOnly && node scripts/rewrite-dts-extensions.mjs dist",
@@ -88,7 +91,9 @@
     "test:run": "vitest run",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "prepublishOnly": "npm run lint && npm run test:run && npm run build"
+    "prepublishOnly": "npm run lint && npm run test:run && npm run build",
+    "reference": "node scripts/gen-reference.mjs",
+    "reference:check": "node scripts/gen-reference.mjs --check"
   },
   "dependencies": {
     "lit": "^3.3.0"

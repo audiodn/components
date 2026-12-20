@@ -370,6 +370,69 @@ describe('AudioDnPlayer', () => {
     })
   })
 
+  describe('Host playback events', () => {
+    function capture (type: string) {
+      const events: CustomEvent[] = []
+      const fn = (e: Event) => events.push(e as CustomEvent)
+      document.addEventListener(type, fn)
+      return { events, stop: () => document.removeEventListener(type, fn) }
+    }
+
+    it('fires adn-play, adn-pause, and adn-ended on the element and they reach the document', async () => {
+      const el = await createPlayer()
+      const play = capture('adn-play')
+      const pause = capture('adn-pause')
+      const ended = capture('adn-ended')
+      el.handleEvent(new Event('play'))
+      el.handleEvent(new Event('pause'))
+      el.handleEvent(new Event('ended'))
+      play.stop(); pause.stop(); ended.stop()
+      expect(play.events).toHaveLength(1)
+      expect(play.events[0].target).toBe(el)
+      expect(play.events[0].detail).toMatchObject({ trackId: 'track-1', output: 'hq', isPreview: false, duration: 180 })
+      expect(pause.events).toHaveLength(1)
+      expect(ended.events).toHaveLength(1)
+      expect(el.state).toBe('paused')
+    })
+
+    it('throttles adn-timeupdate', async () => {
+      const el = await createPlayer()
+      const tu = capture('adn-timeupdate')
+      el.handleEvent(new Event('timeupdate'))
+      el.handleEvent(new Event('timeupdate'))
+      el.handleEvent(new Event('timeupdate'))
+      tu.stop()
+      expect(tu.events).toHaveLength(1)
+      expect(typeof tu.events[0].detail.currentTime).toBe('number')
+    })
+
+    it('fires adn-output-selected with the preview clip length', async () => {
+      const el = await createPlayer()
+      const sel = capture('adn-output-selected')
+      const preview = {
+        ...structuredClone(mockTrackResult.variants[0]),
+        url: 'https://cdn.test/track-1-preview.mp3',
+        variant: { id: 'var-pv', index: 'preview', variantType: { id: 'preview', title: 'Preview', viewerId: 'v' } },
+        isPreview: true,
+        preview: { offsetStart: 30, offsetEnd: 60, duration: 30 },
+      }
+      el.selectVariant(preview as any)
+      el.selectVariant(preview as any)
+      sel.stop()
+      expect(sel.events).toHaveLength(1)
+      expect(sel.events[0].detail).toMatchObject({ output: 'preview', isPreview: true, duration: 30 })
+    })
+
+    it('fires adn-track-change when another track is selected', async () => {
+      const el = await createPlayer({ scope: 'collection' })
+      const tc = capture('adn-track-change')
+      el.handleUISelectTrack(new CustomEvent('adni-track-selected', { detail: 'track-2' }))
+      await vi.waitFor(() => expect(tc.events.length).toBeGreaterThan(0))
+      tc.stop()
+      expect(tc.events.at(-1)!.detail).toMatchObject({ trackId: 'track-2', title: 'Track Two' })
+    })
+  })
+
   describe('Autoplay', () => {
     it('defaults autoplay to false and does not arm the audio element', async () => {
       await createPlayer()

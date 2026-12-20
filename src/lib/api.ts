@@ -564,16 +564,32 @@ export async function getTrackUploadUrl (
 // ---------------------------------------------------------------------
 // Helpers
 
+/**
+ * A preview output is a clip of the full track. It is identified by its output
+ * type ("preview") and carries the clip window in `data`. Any output with a
+ * valid capture window is treated as a preview too (older payloads lacked the
+ * type). Everything else plays from 0 to the full duration.
+ */
+export function previewWindow (v: { data?: any, variant?: any }): TrackVariantPreview | null {
+  const data = v?.data
+  const typeId = v?.variant?.variant_type?.id ?? v?.variant?.variant_type_id
+  const start = Number(data?.capture_start)
+  const end = Number(data?.capture_end)
+  const hasWindow = data != null && Number.isFinite(start) && Number.isFinite(end) && end > start && start >= 0
+  if (typeId && typeId !== 'preview') return null
+  if (!hasWindow) return null
+  const duration = Number(data.duration)
+  return { offsetStart: start, offsetEnd: end, duration: Number.isFinite(duration) && duration > 0 ? duration : end - start }
+}
+
 function parseVariants (variants: variant[]): TrackVariant[] {
   return variants.map(v => {
     const trackVariant = camelcaseKeys(v) as TrackVariant
-    if (v.data !== null) {
+    trackVariant.isPreview = false
+    const preview = previewWindow(v)
+    if (preview) {
       trackVariant.isPreview = true
-      trackVariant.preview = {
-        offsetStart: v.data.capture_start,
-        offsetEnd: v.data.capture_end,
-        duration: v.data.duration,
-      } as TrackVariantPreview
+      trackVariant.preview = preview
     }
     return trackVariant
   })

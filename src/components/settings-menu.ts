@@ -430,7 +430,7 @@ function styles (): CSSResult {
       height: auto;
       min-width: var(--adn-settingsmenu-min-touch, 44px);
       min-height: var(--adn-settingsmenu-min-touch, 44px);
-      color: var(--adn-settingsmenur-color-icon, var(--_color-accent));
+      color: var(--adn-settingsmenu-color-icon, var(--adn-settingsmenur-color-icon, var(--_color-accent)));
       background: var(--adn-settingsmenu-bg-toggle, transparent);
       justify-content: center;
       display: flex;

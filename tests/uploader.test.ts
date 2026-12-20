@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { fixture } from '@open-wc/testing'
-import { AudiodnUploader } from '../src/uploader'
+import { AudiodnUploader, isAudioFile } from '../src/uploader'
 
 const mockSessionData = {
   ok: true,
@@ -168,6 +168,15 @@ describe('AudiodnUploader', () => {
       expect(await notificationMessage()).toBe('No audio files detected. Please select audio files.')
     })
 
+    it('accepts audio files the browser reports without a MIME type', async () => {
+      const flac = new File(['x'], 'take.FLAC', { type: '' })
+      const m4a = new File(['x'], 'memo.m4a', { type: 'application/octet-stream' })
+      const txt = new File(['x'], 'notes.txt', { type: '' })
+      ;(element as any).handleFiles(fileList(flac, m4a, txt))
+      await element.updateComplete
+      expect(element.files.map((f: File) => f.name)).toEqual(['take.FLAC', 'memo.m4a'])
+    })
+
     it('queues audio files and starts uploading them', async () => {
       const filesSpy = vi.fn()
       element.addEventListener('files-selected', filesSpy)
@@ -261,7 +270,7 @@ describe('AudiodnUploader', () => {
       xhr.status = 500
       xhr.onload?.()
 
-      expect((file as any).uploadError).toBe('Upload failed with status 500')
+      expect((file as any).uploadError).toBe('Upload failed (error 500)')
       expect(await notificationMessage()).toBe('broken.mp3: upload failed')
     })
 
@@ -286,11 +295,34 @@ describe('AudiodnUploader', () => {
       expect((file as any).uploadProgress).toBe(50)
     })
 
+    it('emits upload-progress with the track id and percentage', async () => {
+      mockGetTrackUploadUrl.mockResolvedValue({ ...uploadUrlResponse })
+      const spy = vi.fn()
+      document.addEventListener('upload-progress', spy)
+      const file = makeAudioFile()
+      await (element as any).uploadFile(file)
+      MockXHR.instances[0]!.upload.onprogress?.(
+        { lengthComputable: true, loaded: 25, total: 100 } as ProgressEvent
+      )
+      document.removeEventListener('upload-progress', spy)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy.mock.calls[0][0].detail).toMatchObject({ progress: 25, loaded: 25, total: 100, trackId: (file as any).trackId })
+    })
+
+    it('localizes upload errors', async () => {
+      element.locale = 'fr'
+      mockGetTrackUploadUrl.mockResolvedValue({ ...uploadUrlResponse })
+      const file = makeAudioFile('x.mp3')
+      await (element as any).uploadFile(file)
+      MockXHR.instances[0]!.onerror?.()
+      expect((file as any).uploadError).toBe('Échec du téléversement : erreur réseau')
+    })
+
     it('errors when the upload URL cannot be obtained', async () => {
       mockGetTrackUploadUrl.mockResolvedValue({ ok: true, track_id: 't', track_upload: { upload_url: '' } })
       const file = makeAudioFile()
       await (element as any).uploadFile(file)
-      expect((file as any).uploadError).toBe('Failed to get upload URL')
+      expect((file as any).uploadError).toBe('Could not start the upload')
     })
 
     it('errors when there is no active session', async () => {
@@ -421,5 +453,18 @@ describe('AudiodnUploader', () => {
       expect(mockClear).toHaveBeenCalled()
       expect(abort).toHaveBeenCalled()
     })
+  })
+})
+
+describe('isAudioFile', () => {
+  it('accepts audio/* and known audio extensions with generic types only', () => {
+    expect(isAudioFile({ name: 'a.mp3', type: 'audio/mpeg' })).toBe(true)
+    expect(isAudioFile({ name: 'a.bin', type: 'audio/x-whatever' })).toBe(true)
+    expect(isAudioFile({ name: 'a.flac', type: '' })).toBe(true)
+    expect(isAudioFile({ name: 'a.opus', type: 'application/octet-stream' })).toBe(true)
+    expect(isAudioFile({ name: 'a.webm', type: 'video/webm' })).toBe(true)
+    expect(isAudioFile({ name: 'a.mp3', type: 'image/png' })).toBe(false)
+    expect(isAudioFile({ name: 'a.pdf', type: '' })).toBe(false)
+    expect(isAudioFile({ name: 'noext', type: '' })).toBe(false)
   })
 })

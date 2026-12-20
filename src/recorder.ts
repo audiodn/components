@@ -114,24 +114,31 @@ declare global {
 
 @customElement('audiodn-recorder')
 export class AudiodnRecorder extends LitElement {
+  /** Server-minted upload session id. Use this or `api-key`, not both. */
   @property({ type: String, attribute: 'upload-session-id' })
   uploadSessionId?: string
 
+  /** Scoped Client-Side Uploader key; the component creates its own upload sessions. Never an API Access key. */
   @property({ type: String, attribute: 'api-key' })
   apiKey?: string
 
+  /** Collection that receives the recording, when the key or session is not already collection-scoped. */
   @property({ type: String, attribute: 'collection-id' })
   collectionId?: string
 
+  /** Accent color (hex) for buttons and the level meter. */
   @property({ type: String, attribute: 'accent-color' })
   accentColor: string = '#fe008a'
 
+  /** `auto` (follows the OS), `dark`, or `light`. */
   @property({ type: String, attribute: 'theme', reflect: true })
   theme: Theme = 'auto'
 
+  /** UI language: `en`, `fr`, `es`, or `de`. */
   @property({ type: String, attribute: 'locale', reflect: true })
   locale: Locale = 'en'
 
+  /** Disable recording. */
   @property({ type: Boolean, attribute: 'disabled' })
   disabled: boolean = false
 
@@ -153,6 +160,7 @@ export class AudiodnRecorder extends LitElement {
   @property({ type: Boolean, attribute: 'auto-hide' })
   autoHide: boolean = false
 
+  /** Layout: `panel` (default), `regular`, or `inline` (a single button with a live voice-level ring). */
   @property({ type: String, attribute: 'variant', reflect: true })
   variant: RecorderVariant = 'panel'
 
@@ -161,7 +169,7 @@ export class AudiodnRecorder extends LitElement {
   height: number = 56
 
   /**
-   * Desired capture codec aligned with ADN transcode variants.
+   * Capture codec (matches AudioDN transcode output presets).
    * Supported: `opus` (default), `aac`. Unsupported values fall back to `opus`.
    */
   @property({ type: String, attribute: 'codec' })

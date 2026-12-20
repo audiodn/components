@@ -127,8 +127,27 @@ All events bubble and are composed (cross shadow DOM).
 
 | Event | `detail` | Fired when |
 |-------|----------|------------|
+| `adn-play` | playback detail | Playback started. |
+| `adn-pause` | playback detail | Playback paused (including at the end of the track). |
+| `adn-ended` | playback detail | The track (or preview clip) finished. |
+| `adn-timeupdate` | playback detail | Position changed; at most every 250 ms while playing. |
+| `adn-track-change` | playback detail + `{ title }` | A track loaded (first load, or another track picked in a collection). |
+| `adn-output-selected` | playback detail | The active output changed (first load, or the listener picked another in the settings menu). |
 | `adn-session-refreshed` | `{ playSessionId }` | The session was auto-refreshed (only when `api-key` is set). |
 | `adn-session-expired` | `{ playSessionId }` | The session expired and could not be refreshed (no `api-key`). |
+
+Playback detail: `{ trackId, output, isPreview, currentTime, duration }`.
+`output` is the output preset index (e.g. `hq`, `preview`); `duration` is the
+clip length for previews. Use these to track listens or to show a "buy the full
+version" prompt when a preview ends:
+
+```js
+const player = document.querySelector('audiodn-player')
+player.addEventListener('adn-ended', (e) => {
+  if (e.detail.isPreview) showBuyButton(e.detail.trackId)
+})
+player.addEventListener('adn-play', (e) => analytics.track('play', e.detail))
+```
 
 ---
 
@@ -155,8 +174,9 @@ import '@audiodn/components/uploader'
 ```
 
 You must provide **either** `api-key` (the uploader creates the session) **or**
-`upload-session-id` (you created the session server-side). Only `audio/*` files
-are accepted. Use `limit` to cap how many files may be uploaded while the
+`upload-session-id` (you created the session server-side). Audio files are
+accepted by MIME type, or by extension (`.flac`, `.m4a`, `.opus`, …) when the
+browser reports no type. Use `limit` to cap how many files may be uploaded while the
 component is mounted (omit or `0` for unlimited; a page refresh resets the count).
 
 ### Attributes
@@ -178,6 +198,7 @@ All events bubble and are composed.
 | Event | `detail` | Fired when |
 |-------|----------|------------|
 | `files-selected` | `{ files }` | Audio files are chosen or dropped. |
+| `upload-progress` | `{ file, trackId, progress, loaded, total }` | Bytes are uploading (`progress` is 0–100; throttled). |
 | `file-uploaded` | `{ file, trackId }` | Bytes finished uploading to storage. Does **not** mean the track is `ready` — wait for processing before playback. |
 | `session-error` | `{ error }` | The upload session could not be created or fetched. |
 | `adn-session-refreshed` | `{ uploadSessionId }` | The session was auto-refreshed (only when `api-key` is set). |
@@ -370,6 +391,11 @@ audiodn-uploader {
 ```
 
 The uploader's accent can also be set with the `accent-color` attribute (above).
+
+Every attribute, event, and all ~190 `--adn-*` variables (grouped by part:
+cover art, play button, progress, track list, volume, settings menu, waveform,
+notifications) are listed in [REFERENCE.md](./REFERENCE.md), generated from
+source. The same data ships as `@audiodn/components/reference.json` for tools.
 
 ## Tree-shaking & bundling
 

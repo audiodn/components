@@ -60,16 +60,19 @@ export class AudioDnPlayer extends LitElement {
   @property({ type: Object })
   playSession?: PlaySession
 
+  /** Server-minted play session id. Use this or `api-key`, not both. */
   @property({ type: String, attribute: 'play-session-id' })
   playSessionId?: string
 
-  // Do not reflect: the key must not appear in DOM serialization / HTML.
+  /** Scoped Client-Side Player key; the player creates its own play sessions. Use this or `play-session-id`. Never an API Access key. Not reflected, so it does not appear in serialized HTML. */
   @property({ type: String, attribute: 'api-key' })
   apiKey?: string
 
+  /** What to play: `track` or `collection`. */
   @property({ type: String, attribute: 'scope', reflect: true })
   scope: string = ''
 
+  /** Track or collection id matching `scope`. */
   @property({ type: String, attribute: 'id', reflect: true })
   id: string = ''
 
@@ -88,6 +91,7 @@ export class AudioDnPlayer extends LitElement {
   @property({ type: String, attribute: 'outputs' })
   outputs: string = ''
 
+  /** Default-layout size: `regular`, `small`, or `x-small`. */
   @property({ type: String, attribute: 'size', reflect: true })
   size: string = 'regular'
 
@@ -101,15 +105,19 @@ export class AudioDnPlayer extends LitElement {
   @property({ type: Number, attribute: 'height' })
   height?: number
 
+  /** `auto` (follows the OS), `dark`, or `light`. */
   @property({ type: String, attribute: 'theme', reflect: true })
   theme: Theme = 'auto'
 
+  /** UI language: `en`, `fr`, `es`, or `de`. */
   @property({ type: String, attribute: 'locale', reflect: true })
   locale: Locale = 'en'
 
+  /** Initial volume, 0–1. The listener's last volume is remembered across players. */
   @property({ type: Number, attribute: 'volume', reflect: true })
   volume: number = 0.7
 
+  /** Start playing once loaded (browsers may block autoplay with sound). */
   @property({ type: Boolean, attribute: 'autoplay', reflect: true })
   autoplay: boolean = false
 
@@ -120,24 +128,31 @@ export class AudioDnPlayer extends LitElement {
   @property({ type: Boolean, attribute: 'downloadable', reflect: true })
   downloadable: boolean = false
 
+  /** api-key mode: play session length in seconds. Sessions refresh automatically before they expire. */
   @property({ type: Number, attribute: 'session-ttl' })
   sessionTtl?: number
 
+  /** Waveform style: `vertical`, `reflection`, or `wavy`. */
   @property({ type: String, attribute: 'waveform-variant' })
   waveformVariant: string = 'vertical'
 
+  /** Waveform height in px. */
   @property({ type: Number, attribute: 'waveform-height' })
   waveformHeight: number = 120
 
+  /** Waveform bar width in px. */
   @property({ type: Number, attribute: 'waveform-line-width' })
   waveformLineWidth: number = 2
 
+  /** Waveform bar color. */
   @property({ type: String, attribute: 'waveform-line-color' })
   waveformLineColor: string = '#888888'
 
+  /** Gap between waveform bars in px. */
   @property({ type: Number, attribute: 'waveform-gap' })
   waveformGap: number = 3
 
+  /** How strongly quiet passages are scaled up (0–1). */
   @property({ type: Number, attribute: 'waveform-scale-strength' })
   waveformScaleStrength: number = 0.4
 
@@ -480,6 +495,33 @@ export class AudioDnPlayer extends LitElement {
     return template.call(this)
   }
 
+  private _lastTimeupdateEmit = 0
+
+  /** What every host-facing playback event carries. */
+  playbackDetail (): AdnPlaybackDetail {
+    return {
+      trackId: this.activeTrack?.id ?? null,
+      output: this.activeVariant?.variant?.index ?? null,
+      isPreview: Boolean(this.activeVariant?.isPreview),
+      currentTime: this.currentTime,
+      duration: this.activeVariant?.isPreview
+        ? this.activeVariant.preview.offsetEnd - this.activeVariant.preview.offsetStart
+        : this.activeTrack?.duration ?? 0,
+    }
+  }
+
+  /**
+   * Fire a host-facing event on the element (bubbles, crosses shadow roots).
+   * Pages listen with `player.addEventListener('adn-play', …)`.
+   */
+  private emit (type: AdnPlayerEventType, extra: Record<string, unknown> = {}) {
+    this.dispatchEvent(new CustomEvent(type, {
+      detail: { ...this.playbackDetail(), ...extra },
+      bubbles: true,
+      composed: true,
+    }))
+  }
+
   private notify (
     type: 'error' | 'success' | 'info' | 'warning',
     message: string,
@@ -536,6 +578,7 @@ export class AudioDnPlayer extends LitElement {
     if (!variant) return
 
     this.selectVariant(variant)
+    this.emit('adn-track-change', { title: track.playerTitle ?? null })
   }
 
   // Resolve the accent for the active track using the theme-aware color
@@ -623,6 +666,7 @@ export class AudioDnPlayer extends LitElement {
     }
 
     const previousUrl = this.activeVariant?.url
+    const previousIndex = this.activeVariant?.variant?.index
     this.activeVariant = variant
     this.currentTime = this.calculateCurrentTime(0, true)
     this._audioRetryCount = 0
@@ -633,6 +677,7 @@ export class AudioDnPlayer extends LitElement {
     // (autoplay, track switch while playing, retry).
     if (previousUrl && previousUrl !== variant.url) this.clearAudioSource()
     if (options?.loadAudio) this.ensureAudioSource()
+    if (previousIndex !== variant.variant?.index) this.emit('adn-output-selected')
   }
 
   private clearAudioSource () {
@@ -838,12 +883,24 @@ export class AudioDnPlayer extends LitElement {
 
   handleEvent (event: Event | CustomEvent) {
     switch (event.type) {
-      case 'timeupdate':
+      case 'timeupdate': {
         this.currentTime = this.calculateCurrentTime(this.audio.currentTime, true)
+        const now = Date.now()
+        if (now - this._lastTimeupdateEmit >= TIMEUPDATE_EMIT_MS) {
+          this._lastTimeupdateEmit = now
+          this.emit('adn-timeupdate')
+        }
+        break
+      }
+
+      case 'ended':
+        this.state = 'paused'
+        this.emit('adn-ended')
         break
 
       case 'pause':
         this.state = 'paused'
+        this.emit('adn-pause')
         document.dispatchEvent(
           new CustomEvent('adn-playchange', {
             detail: { origin: this, action: 'pause' }
@@ -854,6 +911,7 @@ export class AudioDnPlayer extends LitElement {
       case 'play':
         this.state = 'playing'
         this.hasError = false
+        this.emit('adn-play')
         document.dispatchEvent(
           new CustomEvent('adn-playchange', {
             detail: { origin: this, action: 'play' }
@@ -946,9 +1004,41 @@ export class AudioDnPlayer extends LitElement {
   }
 }
 
+const TIMEUPDATE_EMIT_MS = 250
+
+/** Host-facing playback events fired on `<audiodn-player>`. */
+export type AdnPlayerEventType =
+  | 'adn-play'
+  | 'adn-pause'
+  | 'adn-ended'
+  | 'adn-timeupdate'
+  | 'adn-track-change'
+  | 'adn-output-selected'
+
+export interface AdnPlaybackDetail {
+  /** Active track id, or null before a track loads. */
+  trackId: string | null
+  /** Active output preset index (e.g. "hq", "preview"). */
+  output: string | null
+  /** True when the active output is a preview clip. */
+  isPreview: boolean
+  /** Seconds into the track (preview clips report time within the full track). */
+  currentTime: number
+  /** Playable length in seconds (the clip length for previews). */
+  duration: number
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     'audiodn-player': AudioDnPlayer;
+  }
+  interface HTMLElementEventMap {
+    'adn-play': CustomEvent<AdnPlaybackDetail>;
+    'adn-pause': CustomEvent<AdnPlaybackDetail>;
+    'adn-ended': CustomEvent<AdnPlaybackDetail>;
+    'adn-timeupdate': CustomEvent<AdnPlaybackDetail>;
+    'adn-track-change': CustomEvent<AdnPlaybackDetail & { title: string | null }>;
+    'adn-output-selected': CustomEvent<AdnPlaybackDetail>;
   }
 }
 
