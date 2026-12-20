@@ -570,7 +570,12 @@ export async function getTrackUploadUrl (
  * valid capture window is treated as a preview too (older payloads lacked the
  * type). Everything else plays from 0 to the full duration.
  */
-export function previewWindow (v: { data?: any, variant?: any }): TrackVariantPreview | null {
+interface PreviewSource {
+  data?: { capture_start?: unknown, capture_end?: unknown, duration?: unknown } | null
+  variant?: { variant_type?: { id?: string } | null, variant_type_id?: string } | null
+}
+
+export function previewWindow (v: PreviewSource): TrackVariantPreview | null {
   const data = v?.data
   const typeId = v?.variant?.variant_type?.id ?? v?.variant?.variant_type_id
   const start = Number(data?.capture_start)
@@ -578,7 +583,7 @@ export function previewWindow (v: { data?: any, variant?: any }): TrackVariantPr
   const hasWindow = data != null && Number.isFinite(start) && Number.isFinite(end) && end > start && start >= 0
   if (typeId && typeId !== 'preview') return null
   if (!hasWindow) return null
-  const duration = Number(data.duration)
+  const duration = Number(data?.duration)
   return { offsetStart: start, offsetEnd: end, duration: Number.isFinite(duration) && duration > 0 ? duration : end - start }
 }
 

@@ -197,7 +197,7 @@ describe('AudiodnRecorder', () => {
 
     it('uses aac MIME when codec=aac and only mp4 is supported', async () => {
       getMockMediaRecorder().isTypeSupported.mockImplementation((mime: string) =>
-        mime.startsWith('audio/mp4'),
+        mime.startsWith('audio/mp4')
       )
       await createRecorder({
         'api-key': 'key-1',
@@ -238,7 +238,7 @@ describe('AudiodnRecorder', () => {
 
         constructor (
           _stream: MediaStream,
-          opts?: { mimeType?: string; audioBitsPerSecond?: number },
+          opts?: { mimeType?: string; audioBitsPerSecond?: number }
         ) {
           attempt += 1
           if (opts?.audioBitsPerSecond != null) {

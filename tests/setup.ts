@@ -114,7 +114,7 @@ class MockMediaRecorder {
 
   constructor (
     _stream: MediaStream,
-    opts?: { mimeType?: string; audioBitsPerSecond?: number },
+    opts?: { mimeType?: string; audioBitsPerSecond?: number }
   ) {
     this.options = opts
     this.mimeType = opts?.mimeType || 'audio/webm;codecs=opus'
