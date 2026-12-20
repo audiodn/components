@@ -1448,7 +1448,7 @@ export class AudiodnRecorder extends LitElement {
           lastProgressUpdate = now
           this.uploadProgress = (event.loaded / event.total) * 100
           this.dispatchEvent(new CustomEvent('upload-progress', {
-            detail: { percent: this.uploadProgress },
+            detail: { percent: this.uploadProgress, progress: this.uploadProgress },
             bubbles: true,
             composed: true,
           }))

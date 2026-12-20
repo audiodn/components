@@ -5,7 +5,7 @@
 ### Added
 
 - Player host events on the element (bubbling, composed): `adn-play`, `adn-pause`, `adn-ended`, `adn-timeupdate` (≤ every 250 ms), `adn-track-change`, `adn-output-selected`. Each carries `{ trackId, output, isPreview, currentTime, duration }`, so pages can track listens or prompt a purchase when a preview ends.
-- Uploader `upload-progress` event `{ file, trackId, progress, loaded, total }`.
+- Uploader `upload-progress` event `{ file, trackId, progress, loaded, total }`. The recorder's `upload-progress` now also carries `progress` (same value as `percent`).
 - `REFERENCE.md` and `reference.json` (exported as `@audiodn/components/reference.json`): every attribute, event, and `--adn-*` variable, generated from source (`npm run reference`; tests fail when stale).
 
 ### Fixed
